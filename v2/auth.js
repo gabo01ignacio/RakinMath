@@ -8,7 +8,8 @@ var AUTH_USERS = [
   { u: 'cabros',  p: btoa('cabros'),    role: 'teacher', approved: true },
   { u: 'gabo01ignacio', p: btoa('miga0306'), role: 'superadmin', approved: true },
   { u: 'dani',    p: btoa('danielacabezas'), role: 'student', approved: true },
-  { u: 'alumnas', p: btoa('alumnas2026'), role: 'student', approved: true }
+  { u: 'alumnas', p: btoa('alumnas2026'), role: 'student', approved: true },
+  { u: 'ariadne_cabezas', p: btoa('ariadne123'), role: 'student', approved: true }
 ];
 
 var TEACHER_USERS = ['profe', 'admin', 'cabros'];
@@ -113,8 +114,9 @@ function findRegisteredUser(identifier) {
 
 function userExists(username) {
   var u = username.trim().toLowerCase();
+  var uAlt = u.replace(/\s+/g, '_');
   for (var i = 0; i < AUTH_USERS.length; i++) {
-    if (AUTH_USERS[i].u === u) return true;
+    if (AUTH_USERS[i].u === u || AUTH_USERS[i].u === uAlt) return true;
   }
   var users = getRegisteredUsers();
   for (var j = 0; j < users.length; j++) {
@@ -199,8 +201,9 @@ function isAdmin() {
 
 function getUserRole(user) {
   var u = user.trim().toLowerCase();
+  var uAlt = u.replace(/\s+/g, '_');
   for (var i = 0; i < AUTH_USERS.length; i++) {
-    if (AUTH_USERS[i].u === u) return AUTH_USERS[i].role || 'student';
+    if (AUTH_USERS[i].u === u || AUTH_USERS[i].u === uAlt) return AUTH_USERS[i].role || 'student';
   }
   var reg = findRegisteredUser(u);
   if (reg) return reg.role || 'student';
@@ -209,8 +212,9 @@ function getUserRole(user) {
 
 function isUserApproved(user) {
   var u = user.trim().toLowerCase();
+  var uAlt = u.replace(/\s+/g, '_');
   for (var i = 0; i < AUTH_USERS.length; i++) {
-    if (AUTH_USERS[i].u === u) return true;
+    if (AUTH_USERS[i].u === u || AUTH_USERS[i].u === uAlt) return true;
   }
   var reg = findRegisteredUser(u);
   if (reg) return reg.approved === true;
@@ -238,8 +242,9 @@ function authCheck(identifier, pass) {
   var p = pass;
 
   // 1. Usuarios hardcodeados
+  var idAlt = id.replace(/\s+/g, '_');
   for (var i = 0; i < AUTH_USERS.length; i++) {
-    if (AUTH_USERS[i].u === id && atob(AUTH_USERS[i].p) === p) {
+    if ((AUTH_USERS[i].u === id || AUTH_USERS[i].u === idAlt) && atob(AUTH_USERS[i].p) === p) {
       return Promise.resolve({ ok: true, user: AUTH_USERS[i].u, role: AUTH_USERS[i].role });
     }
   }
