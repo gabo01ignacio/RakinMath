@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<title>Tema · Historia · RakinMath</title>
+<meta name="description" content="Actividades de Historia, Geografía y Ciencias Sociales: fichas, parejas, mapas, secuencias, clasificación y decisiones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../Juegos/apple-design.css">
+<link rel="stylesheet" href="historia.css">
+</head>
+<body class="hist-body">
+
+<nav class="hist-nav">
+  <div class="hist-nav-inner">
+    <a class="hist-brand" href="index.html">
+      <img src="../Recursos/LogoRakinMath.png" alt="RakinMath">
+      <span class="hist-brand-badge">🧭 Historia</span>
+    </a>
+    <div class="hist-nav-actions">
+      <span class="hist-user" id="temaUser">Estudiante</span>
+      <a class="hist-link-btn" href="index.html">🗂️ Temas</a>
+      <a class="hist-link-btn" href="../Juegos/menu.html">🎮 Juegos</a>
+      <button class="hist-icon-btn" id="themeToggle" type="button" aria-label="Cambiar tema">🌙</button>
+    </div>
+  </div>
+</nav>
+
+<main class="hist-wrap">
+  <div id="demoBanner"></div>
+  <section class="hist-theme-hero" id="themeHero"></section>
+  <div class="hist-activities" id="histTabs" role="tablist" aria-label="Actividades del tema"></div>
+  <div id="histApp"></div>
+
+  <footer class="hist-footer">
+    <span>RakinMath · Historia, Geografía y Ciencias Sociales · Currículum Nacional de Chile</span>
+    <span><a href="index.html">Inicio Historia</a> · <a href="../index.html">RakinMath</a></span>
+  </footer>
+</main>
+
+<script src="../auth.js"></script>
+<script src="../stats/rk-progress.js"></script>
+<script src="../stats/rk-stats.js"></script>
+<script src="../stats/rk-medals.js"></script>
+<script src="historia-data.js"></script>
+<script src="historia-engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var H = window.RKHistoria;
+  if (!H) return;
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('rakin-theme', theme);
+    var btn = document.getElementById('themeToggle');
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
+  var saved = localStorage.getItem('rakin-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  setTheme(saved);
+
+  var toggle = document.getElementById('themeToggle');
+  if (toggle) {
+    toggle.addEventListener('click', function () {
+      setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+  }
+
+  var s = H.session();
+  var userEl = document.getElementById('temaUser');
+  if (userEl) {
+    userEl.textContent = s && s.user
+      ? (typeof formatUserName === 'function' ? formatUserName(s.user) : s.user)
+      : 'Modo demo';
+  }
+
+  var demo = document.getElementById('demoBanner');
+  if (demo && H.isDemo()) {
+    demo.innerHTML = '<div class="hist-notice info" style="margin:6px 0 4px"><span class="hist-notice-icon">👋</span><div><strong>Estás en modo demo</strong>Puedes jugar todos los temas y el progreso queda en este navegador. Para asociarlo a tu cuenta, <a href="../login.html" style="color:var(--hist-amber);font-weight:800">inicia sesión</a>.</div></div>';
+  }
+})();
+</script>
+</body>
+</html>

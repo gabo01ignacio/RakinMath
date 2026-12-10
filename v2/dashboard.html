@@ -498,9 +498,18 @@ function renderStudentStats(userName) {
   renderHistory(games);
 }
 
+function historiaGameLabel(gid) {
+  const m = /^historia-(\d)-(\d+)$/.exec(gid || '');
+  if (!m) return null;
+  const grados = { '3': '3° Básico', '4': '4° Básico', '5': '5° Básico', '6': '6° Básico', '7': '7° Básico', '8': '8° Básico' };
+  return 'Historia · ' + (grados[m[1]] || m[1] + '° Básico') + ' · Tema ' + m[2];
+}
+
 function renderGamesGrid(games) {
   const container = document.getElementById('gamesGrid');
   container.innerHTML = '';
+
+  const historia = { sessions: 0, correct: 0, wrong: 0, bestScore: 0 };
 
   for (let gid in gameMetadata) {
     const meta = gameMetadata[gid];
@@ -542,6 +551,57 @@ function renderGamesGrid(games) {
     `;
     container.appendChild(card);
   }
+
+  for (let gid in games) {
+    if (gid.indexOf('historia-') !== 0) continue;
+    const g = games[gid];
+    historia.sessions += g.sessions || 0;
+    historia.correct += g.correct || 0;
+    historia.wrong += g.wrong || 0;
+    historia.bestScore = Math.max(historia.bestScore, g.bestScore || 0);
+  }
+
+  if (historia.sessions > 0) {
+    const total = historia.correct + historia.wrong;
+    const acc = total > 0 ? Math.round(historia.correct / total * 100) : 0;
+    const barColor = acc >= 80 ? '#16a34a' : acc >= 50 ? '#ea580c' : '#dc2626';
+    const card = document.createElement('div');
+    card.className = 'game-detail-card';
+    card.innerHTML = `
+      <div class="gdc-head">
+        <div class="gdc-icon">🧭</div>
+        <div style="flex:1">
+          <div class="gdc-name">Historia, Geografía y Ciencias Sociales</div>
+          <div class="gdc-cat">Temas de 3° a 8° Básico · Logros de tema</div>
+        </div>
+      </div>
+      <div class="gdc-metrics">
+        <div>
+          <div class="gdc-val">${historia.sessions}</div>
+          <div class="gdc-lbl">Temas logrados</div>
+        </div>
+        <div>
+          <div class="gdc-val" style="color:#0284c7">${historia.bestScore}</div>
+          <div class="gdc-lbl">Mejor puntaje</div>
+        </div>
+        <div>
+          <div class="gdc-val" style="color:${barColor}">${acc}%</div>
+          <div class="gdc-lbl">Precisión</div>
+        </div>
+      </div>
+      <div class="gdc-bar-box">
+        <div class="gdc-bar-lbl">
+          <span>Dominio del Tema</span>
+          <span>${historia.correct} ✓ / ${historia.wrong} ✗</span>
+        </div>
+        <div class="gdc-track"><div class="gdc-fill" style="width:${acc}%;background:${barColor}"></div></div>
+      </div>
+    `;
+    container.appendChild(card);
+  }
+
+  const countLbl = document.getElementById('games-count-lbl');
+  if (countLbl) countLbl.textContent = container.children.length + ' secciones';
 }
 
 function renderErrorsAndDiagnostic(games) {
@@ -589,8 +649,8 @@ function renderHistory(games) {
       games[gid].history.forEach(h => {
         historyList.push({
           gameId: gid,
-          name: (gameMetadata[gid] && gameMetadata[gid].name) || gid,
-          emoji: (gameMetadata[gid] && gameMetadata[gid].emoji) || '🎮',
+          name: (gameMetadata[gid] && gameMetadata[gid].name) || historiaGameLabel(gid) || gid,
+          emoji: (gameMetadata[gid] && gameMetadata[gid].emoji) || (gid.indexOf('historia-') === 0 ? '🧭' : '🎮'),
           ...h
         });
       });

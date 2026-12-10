@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<title>Historia, Geografía y Ciencias Sociales · RakinMath</title>
+<meta name="description" content="Juegos de Historia, Geografía y Ciencias Sociales para 3° a 8° Básico, alineados al currículum MINEDUC de Chile.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../Juegos/apple-design.css">
+<link rel="stylesheet" href="historia.css">
+</head>
+<body class="hist-body">
+
+<nav class="hist-nav">
+  <div class="hist-nav-inner">
+    <a class="hist-brand" href="index.html">
+      <img src="../Recursos/LogoRakinMath.png" alt="RakinMath">
+      <span class="hist-brand-badge">🧭 Historia</span>
+    </a>
+    <div class="hist-nav-actions">
+      <span class="hist-user" id="hubUser">Estudiante</span>
+      <a class="hist-link-btn" href="../Aprender/menu.html">📚 Aprender</a>
+      <a class="hist-link-btn" href="../Juegos/menu.html">🎮 Juegos</a>
+      <button class="hist-icon-btn" id="themeToggle" type="button" aria-label="Cambiar tema">🌙</button>
+    </div>
+  </div>
+</nav>
+
+<main class="hist-wrap">
+  <section class="hist-hero">
+    <span class="hist-kicker">🌎 3° a 8° Básico · MINEDUC Chile</span>
+    <h1>Aprende <em>Historia</em>,<br>Geografía y Ciencias Sociales</h1>
+    <p>Fichas breves, parejas, mapas, secuencias, clasificación y decisiones guiadas. Cada tema está construido a partir de los contenidos de 3° a 8° Básico.</p>
+    <div class="hist-hero-stats" id="heroStats"></div>
+  </section>
+
+  <div id="demoBanner"></div>
+
+  <section class="hist-section">
+    <div class="hist-section-head">
+      <div>
+        <h2>Elige tu curso</h2>
+        <p>Los temas se agrupan por nivel y por objetivos de aprendizaje.</p>
+      </div>
+      <span class="hist-chip" id="gradeCount">6 niveles</span>
+    </div>
+    <div class="hist-grade-tabs" id="gradeTabs"></div>
+    <div id="gradeNote"></div>
+    <div class="hist-theme-grid" id="themeGrid" style="margin-top:14px"></div>
+  </section>
+
+  <section class="hist-section">
+    <div class="hist-section-head">
+      <div>
+        <h2>Contenido pendiente y referencias faltantes</h2>
+        <p>El módulo no inventa contenido externo: lo que falta queda marcado de forma explícita.</p>
+      </div>
+    </div>
+    <details class="hist-panel" style="padding:0;overflow:hidden">
+      <summary style="cursor:pointer;padding:18px 20px;font-weight:850;font-size:.95rem">📌 Ver referencias y archivos que no están en el repositorio</summary>
+      <div style="padding:0 20px 20px" id="pendingRefs"></div>
+    </details>
+  </section>
+
+  <footer class="hist-footer">
+    <span>RakinMath · Historia, Geografía y Ciencias Sociales · Currículum Nacional de Chile</span>
+    <span><a href="index.html">Inicio Historia</a> · <a href="../index.html">RakinMath</a></span>
+  </footer>
+</main>
+
+<div class="hist-toast" id="hubToast" role="status" aria-live="polite"></div>
+
+<script src="../auth.js"></script>
+<script src="../stats/rk-progress.js"></script>
+<script src="../stats/rk-stats.js"></script>
+<script src="../stats/rk-medals.js"></script>
+<script src="historia-data.js"></script>
+<script src="historia-engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var H = window.RKHistoria;
+  var DATA = window.HISTORIA;
+  if (!H || !DATA) return;
+
+  var params = new URLSearchParams(window.location.search);
+  var currentGrade = params.get('grado') || '3ro';
+  if (!DATA.grades.some(function (g) { return g.id === currentGrade; })) currentGrade = '3ro';
+
+  var progress = H.loadProgress();
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('rakin-theme', theme);
+    var btn = document.getElementById('themeToggle');
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
+  var saved = localStorage.getItem('rakin-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  setTheme(saved);
+  document.getElementById('themeToggle').addEventListener('click', function () {
+    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  function themeById(id) { return DATA.themes[id]; }
+
+  function allThemes() {
+    return Object.keys(DATA.themes).map(function (id) { return DATA.themes[id]; });
+  }
+
+  function renderStats() {
+    var themes = allThemes();
+    var completed = 0;
+    var stars = 0;
+    var maxStars = 0;
+    themes.forEach(function (t) {
+      var st = H.themeStats(t, H.themeProgress(t.id, progress));
+      if (st.complete) completed++;
+      stars += st.stars;
+      maxStars += st.maxStars;
+    });
+
+    var streak = 0;
+    try {
+      if (window.RK && RK.Stats && RK.Stats.getDailyStreak) streak = RK.Stats.getDailyStreak().current || 0;
+    } catch (e) {}
+
+    document.getElementById('heroStats').innerHTML =
+      '<span class="hist-stat-pill">📚 <strong>' + themes.length + '</strong> temas</span>' +
+      '<span class="hist-stat-pill">✅ <strong>' + completed + '</strong> completados</span>' +
+      '<span class="hist-stat-pill">⭐ <strong>' + stars + '/' + maxStars + '</strong> estrellas</span>' +
+      (streak ? '<span class="hist-stat-pill">🔥 <strong>' + streak + '</strong> día' + (streak === 1 ? '' : 's') + ' de racha</span>' : '');
+
+    var s = H.session();
+    document.getElementById('hubUser').textContent = s && s.user ? (typeof formatUserName === 'function' ? formatUserName(s.user) : s.user) : 'Modo demo';
+
+    var demo = document.getElementById('demoBanner');
+    if (H.isDemo()) {
+      demo.innerHTML = '<div class="hist-notice info" style="margin:6px 0 18px"><span class="hist-notice-icon">👋</span><div><strong>Estás en modo demo</strong>Puedes explorar todos los temas y el progreso queda en este navegador. Para asociarlo a tu cuenta, <a href="../login.html" style="color:var(--hist-amber);font-weight:800">inicia sesión</a>.</div></div>';
+    } else {
+      demo.innerHTML = '';
+    }
+  }
+
+  function renderTabs() {
+    var tabs = document.getElementById('gradeTabs');
+    tabs.innerHTML = DATA.grades.map(function (g) {
+      var count = allThemes().filter(function (t) { return t.grade === g.id; }).length;
+      return '<button class="hist-grade-tab' + (g.id === currentGrade ? ' active' : '') + '" type="button" data-grade="' + g.id + '">' +
+        '<span>' + g.emoji + '</span>' + g.name +
+        '<span style="opacity:.7;font-size:.72rem">' + count + '</span>' +
+      '</button>';
+    }).join('');
+    tabs.querySelectorAll('[data-grade]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentGrade = btn.getAttribute('data-grade');
+        try { history.replaceState(null, '', 'index.html?grado=' + encodeURIComponent(currentGrade)); } catch (e) {}
+        renderTabs();
+        renderGrade();
+      });
+    });
+  }
+
+  function renderGrade() {
+    var grade = DATA.grades.filter(function (g) { return g.id === currentGrade; })[0];
+    document.getElementById('gradeCount').textContent = grade ? grade.name : '6 niveles';
+
+    var note = document.getElementById('gradeNote');
+    if (DATA.gradeNotes[currentGrade]) {
+      note.innerHTML = '<div class="hist-notice" style="margin:6px 0 4px"><span class="hist-notice-icon">📭</span><div><strong>Contenido pendiente en este nivel</strong>' + H.esc(DATA.gradeNotes[currentGrade]) + '</div></div>';
+    } else {
+      note.innerHTML = '';
+    }
+
+    var themes = allThemes().filter(function (t) { return t.grade === currentGrade; });
+    var grid = document.getElementById('themeGrid');
+    if (!themes.length) {
+      grid.innerHTML = '<div class="hist-pending" style="grid-column:1/-1"><div class="hist-pending-emoji">📭</div><h3>Sin temas cargados</h3><p>Este nivel aún no tiene contenidos en el repositorio.</p></div>';
+      return;
+    }
+    grid.innerHTML = themes.map(function (t) {
+      return H.renderThemeCard(t, H.themeProgress(t.id, progress));
+    }).join('');
+  }
+
+  function renderPending() {
+    document.getElementById('pendingRefs').innerHTML =
+      '<div style="display:grid;gap:10px">' + DATA.pendingReferences.map(function (r) {
+        return '<div class="hist-notice info"><span class="hist-notice-icon">📄</span><div><strong>' + H.esc(r.file) + '</strong>' + H.esc(r.detail) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="hist-notice" style="margin-top:12px"><span class="hist-notice-icon">🧩</span><div><strong>Reglas de gamificación aplicadas</strong>' + H.esc(DATA.rules.note) + '</div></div>';
+  }
+
+  renderStats();
+  renderTabs();
+  renderGrade();
+  renderPending();
+})();
+</script>
+</body>
+</html>
