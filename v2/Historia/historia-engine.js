@@ -10,6 +10,7 @@
   if (!DATA) return;
 
   var RULES = DATA.rules || { lives: 5, pointsPerHit: 10, perfectBonus: 20 };
+  var QUESTIONS = DATA.questions || {};
   var PREFIX = 'rakin_historia_';
   var ACCENTS = {
     blue: '#1d4ed8', green: '#15803d', orange: '#c2410c', purple: '#7e22ce',
@@ -21,6 +22,7 @@
     { id: 'j2', icon: '🔢', label: 'J2', short: 'J2' },
     { id: 'j3', icon: '🗂️', label: 'J3', short: 'J3' },
     { id: 'j4', icon: '🧭', label: 'J4', short: 'J4' },
+    { id: 'preguntas', icon: '❓', label: 'Preguntas', short: 'Preguntas' },
     { id: 'logro', icon: '🏆', label: 'Logro', short: 'Logro' }
   ];
 
@@ -44,6 +46,11 @@
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
   function accent(theme) { return ACCENTS[theme.color] || '#b45309'; }
+
+  function questionsFor(themeId) {
+    var bank = QUESTIONS[themeId];
+    return Array.isArray(bank) ? bank : [];
+  }
 
   function session() {
     try {
@@ -84,6 +91,7 @@
 
   function availableActivities(theme) {
     return ACTIVITY_DEFS.filter(function (a) {
+      if (a.id === 'preguntas') return false;
       if (a.id === 'logro') return true;
       var obj = theme[a.id];
       return !(obj && obj.pending);
@@ -120,6 +128,7 @@
     var score = games.reduce(function (n, id) {
       return n + ((p[id] && Number(p[id].score)) || 0);
     }, 0);
+    score += (p.preguntas && Number(p.preguntas.score)) || 0;
     return {
       done: done,
       total: available.length,
@@ -150,6 +159,7 @@
     if (id === 'j2') return 'J2 Ordena';
     if (id === 'j3') return 'J3 Clasifica';
     if (id === 'j4') return 'J4 Decide';
+    if (id === 'preguntas') return 'Preguntas';
     return 'Logro';
   }
 
@@ -159,11 +169,13 @@
     if (id === 'j2') return '🔢';
     if (id === 'j3') return '🗂️';
     if (id === 'j4') return '🧭';
+    if (id === 'preguntas') return '❓';
     if (id === 'logro') return '🏆';
     return '📖';
   }
 
   function nextActivity(theme, current) {
+    if (current === 'preguntas') return 'logro';
     var order = ['aprende', 'j1', 'j2', 'j3', 'j4', 'logro'];
     var start = order.indexOf(current);
     for (var i = start + 1; i < order.length; i++) {
@@ -233,12 +245,14 @@
       activity: validActivity(params.get('j')),
       result: null,
       game: null,
+      finalRound: null,
       startedAt: Date.now()
     };
 
     function validActivity(id) {
       if (!id) return 'aprende';
       if (id === 'logro') return 'logro';
+      if (id === 'preguntas') return questionsFor(theme.id).length ? 'preguntas' : 'aprende';
       if (['aprende', 'j1', 'j2', 'j3', 'j4'].indexOf(id) === -1) return 'aprende';
       if (theme[id] && theme[id].pending) return id;
       return id;
@@ -251,6 +265,7 @@
     function go(activity, silent) {
       state.activity = activity;
       state.result = null;
+      state.finalRound = null;
       state.game = null;
       if (!silent) {
         try {
@@ -294,7 +309,9 @@
         (DATA.refsByTheme[theme.id] ? '<div class="hist-notice info" style="margin-top:12px"><span class="hist-notice-icon">📌</span><div><strong>Referencias externas pendientes</strong>' + DATA.refsByTheme[theme.id].map(function (r) { return r.act + ': ' + esc(r.ref); }).join(' · ') + '</div></div>' : '');
 
       var tabs = document.getElementById('histTabs');
-      tabs.innerHTML = ACTIVITY_DEFS.map(function (a) {
+      tabs.innerHTML = ACTIVITY_DEFS.filter(function (a) {
+        return a.id !== 'preguntas' || questionsFor(theme.id).length > 0;
+      }).map(function (a) {
         var isPending = a.id !== 'aprende' && a.id !== 'logro' && theme[a.id] && theme[a.id].pending;
         var done = a.id === 'logro' ? isDone(theme, p, 'logro') : isDone(theme, p, a.id);
         var cls = 'hist-act-tab' + (state.activity === a.id ? ' active' : '') + (isPending ? ' pending' : '');
@@ -308,15 +325,19 @@
 
     /* ---------------- shared game helpers ---------------- */
 
-    function hud(g) {
+    function heartsHTML(lives) {
       var hearts = '';
       for (var i = 0; i < RULES.lives; i++) {
-        hearts += '<span class="' + (i < g.lives ? '' : 'lost') + '">' + (i < g.lives ? '❤️' : '♡') + '</span>';
+        hearts += '<span class="' + (i < lives ? '' : 'lost') + '">' + (i < lives ? '❤️' : '♡') + '</span>';
       }
+      return hearts;
+    }
+
+    function hud(g) {
       return '<div class="hist-hud">' +
         '<span class="hist-hud-pill">⭐ <b>' + g.score + '</b> pts</span>' +
         '<span class="hist-hud-pill">🎯 <b>' + g.done + '/' + g.total + '</b></span>' +
-        '<span class="hist-hud-pill"><span class="hist-hearts">' + hearts + '</span></span>' +
+        '<span class="hist-hud-pill"><span class="hist-hearts">' + heartsHTML(g.lives) + '</span></span>' +
       '</div>';
     }
 
@@ -389,7 +410,68 @@
       setTimeout(function () { overlay.remove(); }, 220);
     }
 
-    function completeActivity(act, data) {
+    /* ---------------- question bank helpers ---------------- */
+
+    function drawQuestionIndices(count) {
+      var bank = questionsFor(theme.id);
+      var total = bank.length;
+      if (!total) return [];
+
+      var all = loadProgress();
+      var p = themeProgress(theme.id, all);
+      var seen = Array.isArray(p.qSeen) ? p.qSeen.filter(function (n) {
+        return typeof n === 'number' && n >= 0 && n < total;
+      }) : [];
+      var chosen = [];
+      var limit = Math.min(count, total);
+
+      while (chosen.length < limit) {
+        var pool = [];
+        for (var i = 0; i < total; i++) {
+          if (seen.indexOf(i) === -1 && chosen.indexOf(i) === -1) pool.push(i);
+        }
+        if (!pool.length) {
+          var fresh = [];
+          for (var j = 0; j < total; j++) {
+            if (chosen.indexOf(j) === -1) fresh.push(j);
+          }
+          if (!fresh.length) break;
+          seen = [];
+          pool = fresh;
+        }
+        var pick = pool[Math.floor(Math.random() * pool.length)];
+        chosen.push(pick);
+        seen.push(pick);
+      }
+
+      p.qSeen = seen;
+      saveProgress(all);
+      return chosen;
+    }
+
+    function buildQuestion(index) {
+      var src = questionsFor(theme.id)[index];
+      var options = shuffle([
+        { text: src.correct, ok: true },
+        { text: src.wrong[0], ok: false },
+        { text: src.wrong[1], ok: false }
+      ]);
+      return {
+        index: index, q: src.q, why: src.why, correct: src.correct,
+        options: options, picked: null
+      };
+    }
+
+    function buildQuestionSet(count) {
+      return drawQuestionIndices(count).map(buildQuestion);
+    }
+
+    function questionFeedback(item, picked, ok) {
+      var prefix = ok ? '¡Correcto!' : 'Respuesta correcta: ' + esc(item.correct) + '.';
+      return '<div class="hist-porque hist-q-feedback ' + (ok ? 'ok' : 'bad') + '"><b>' + prefix + '</b> ' + esc(item.why) + '</div>';
+    }
+
+    function completeActivity(act, data, opts) {
       var all = loadProgress();
       var p = themeProgress(themeId, all);
       var prev = p[act] || {};
@@ -399,7 +481,7 @@
         stars: Math.max(Number(prev.stars) || 0, Number(data.stars) || 0),
         score: Math.max(Number(prev.score) || 0, Number(data.score) || 0),
         errors: Math.min(prev.errors == null ? 999 : Number(prev.errors), Number(data.errors) || 0),
-        attempts: (Number(prev.attempts) || 0) + 1
+        attempts: (Number(prev.attempts) || 0) + (opts && opts.noAttempt ? 0 : 1)
       };
       if (data.indicators) p[act].indicators = data.indicators;
       saveProgress(all);
@@ -486,8 +568,11 @@
         '<div class="hist-result-stats">' +
           '<span class="hist-stat-pill">⭐ <strong>' + (opts.score || 0) + '</strong> puntos</span>' +
           '<span class="hist-stat-pill">🎯 <strong>' + (opts.errors || 0) + '</strong> errores</span>' +
-          '<span class="hist-stat-pill">📚 <strong>' + st.done + '/' + st.total + '</strong> actividades</span>' +
+          (opts.activity === 'preguntas'
+            ? '<span class="hist-stat-pill">❓ <strong>' + (opts.questionsTotal || 10) + '</strong> preguntas</span>'
+            : '<span class="hist-stat-pill">📚 <strong>' + st.done + '/' + st.total + '</strong> actividades</span>') +
         '</div>' +
+        (opts.finalRound ? '<div class="hist-notice success" style="text-align:left;margin-top:12px"><span class="hist-notice-icon">❓</span><div><strong>Ronda final: ' + opts.finalRound.correct + '/' + opts.finalRound.total + ' correctas</strong>Sumaste ' + opts.finalRound.score + ' puntos extra con las preguntas del tema.</div></div>' : '') +
         extra +
         (opts.closing ? '<div class="hist-porque" style="text-align:left"><b>Cierre:</b> ' + esc(opts.closing) + '</div>' : '') +
         (opts.note ? '<div class="hist-notice info" style="text-align:left;margin-top:14px"><span class="hist-notice-icon">🧠</span><div>' + esc(opts.note) + '</div></div>' : '') +
@@ -918,19 +1003,236 @@
       var stars = avg >= 68 ? 3 : avg >= 60 ? 2 : 1;
       var score = g.indicators.reduce(function (a, b) { return a + b; }, 0);
       g.finished = true;
-      completeActivity('j4', { stars: stars, score: score, errors: 0, indicators: g.indicators });
-      state.result = {
-        activity: 'j4', success: true, stars: stars, score: score, errors: 0,
+      startFinalRound({
+        activity: 'j4', stars: stars, score: score, errors: 0,
         indicators: g.indicators,
         closing: theme.j4.closing,
         note: theme.j4.comprehensionNote || null
+      });
+    }
+
+    /* ---------------- Preguntas + ronda final ---------------- */
+
+    function initPreguntas() {
+      var items = buildQuestionSet(10);
+      if (!items.length) return null;
+      return {
+        type: 'preguntas', items: items,
+        index: 0, answered: false, picked: null,
+        score: 0, errors: 0, lives: RULES.lives, done: 0, total: items.length
+      };
+    }
+
+    function renderPreguntas() {
+      if (!questionsFor(theme.id).length) {
+        return renderPending('preguntas', {
+          ref: 'Banco de preguntas del tema',
+          note: 'Este tema aún no tiene un banco de preguntas asociado.'
+        });
+      }
+      if (!state.game || state.game.type !== 'preguntas') state.game = initPreguntas();
+      var g = state.game;
+      if (!g) return;
+
+      var item = g.items[g.index];
+      if (!item) return;
+
+      var options = item.options.map(function (opt, oi) {
+        var cls = '';
+        if (g.answered) {
+          if (opt.ok) cls = ' q-ok';
+          else if (g.picked === oi) cls = ' q-bad';
+        }
+        return '<button class="hist-option' + cls + '" data-act="q-opt" data-i="' + oi + '" type="button"' + (g.answered ? ' disabled' : '') + '>' +
+          '<span class="hist-opt-type">' + String.fromCharCode(65 + oi) + '</span><span>' + esc(opt.text) + '</span></button>';
+      }).join('');
+
+      var feedback = '';
+      if (g.answered) {
+        var ok = !!(item.options[g.picked] && item.options[g.picked].ok);
+        feedback = questionFeedback(item, g.picked, ok) +
+          '<div class="hist-actions"><button class="hist-btn primary" data-act="q-next" type="button">' +
+          (g.index < g.total - 1 && g.lives > 0 ? 'Siguiente pregunta →' : 'Ver resultado →') + '</button></div>';
+      }
+
+      app.innerHTML = '<div class="hist-panel">' +
+        '<div class="hist-panel-head">' +
+          '<div><h2>❓ Modo Preguntas</h2><p>' + esc(theme.title) + ': 10 preguntas al azar. La explicación aparece al acertar y al fallar.</p></div>' +
+          '<div class="hist-hud">' +
+            '<span class="hist-hud-pill">Pregunta <b>' + (g.index + 1) + '</b>/' + g.total + '</span>' +
+            '<span class="hist-hud-pill">⭐ <b>' + g.score + '</b> pts</span>' +
+            '<span class="hist-hud-pill"><span class="hist-hearts">' + heartsHTML(g.lives) + '</span></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hist-q-card">' +
+          '<span class="hist-turn-badge">Pregunta ' + (g.index + 1) + ' de ' + g.total + '</span>' +
+          '<h3 class="hist-q-text">' + esc(item.q) + '</h3>' +
+          '<div class="hist-options">' + options + '</div>' +
+          feedback +
+        '</div>' +
+      '</div>';
+    }
+
+    function answerQuestionGame(oi) {
+      var g = state.game;
+      if (!g || g.type !== 'preguntas' || g.answered) return;
+      var item = g.items[g.index];
+      var opt = item && item.options[oi];
+      if (!opt) return;
+      g.picked = oi;
+      g.answered = true;
+      g.done = g.index + 1;
+      if (opt.ok) g.score += RULES.pointsPerHit;
+      else { g.errors++; g.lives--; }
+      renderPreguntas();
+    }
+
+    function nextQuestionGame() {
+      var g = state.game;
+      if (!g || g.type !== 'preguntas' || !g.answered) return;
+      if (g.lives <= 0) return finishFail('preguntas', g);
+      if (g.index < g.total - 1) {
+        g.index++;
+        g.answered = false;
+        g.picked = null;
+        renderPreguntas();
+        return;
+      }
+      var stars = g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1;
+      var score = g.score + (g.errors === 0 ? RULES.perfectBonus : 0);
+      completeActivity('preguntas', { stars: stars, score: score, errors: g.errors });
+      state.result = {
+        activity: 'preguntas', success: true, stars: stars, score: score, errors: g.errors,
+        questionsTotal: g.total,
+        note: 'El Modo Preguntas es práctica extra: suma puntos al tema, pero no cambia sus estrellas.'
       };
       renderChrome();
       renderActivity();
       if (stars === 3) confetti();
     }
 
-    /* ---------------- pending ---------------- */
+    function startFinalRound(payload) {
+      var items = buildQuestionSet(3);
+      if (!items.length) return finishResult(payload);
+      completeActivity(payload.activity, {
+        stars: payload.stars,
+        score: payload.score,
+        errors: payload.errors,
+        indicators: payload.indicators
+      });
+      payload.finalRoundSaved = true;
+      state.finalRound = {
+        items: items, index: 0, answered: false, picked: null,
+        score: 0, errors: 0, correct: 0, lives: RULES.lives,
+        done: 0, total: items.length, payload: payload
+      };
+      state.result = null;
+      renderChrome();
+      renderActivity();
+    }
+
+    function renderFinalRound() {
+      var r = state.finalRound;
+      if (!r) return;
+      var item = r.items[r.index];
+      if (!item) return;
+
+      var options = item.options.map(function (opt, oi) {
+        var cls = '';
+        if (r.answered) {
+          if (opt.ok) cls = ' q-ok';
+          else if (r.picked === oi) cls = ' q-bad';
+        }
+        return '<button class="hist-option' + cls + '" data-act="round-opt" data-i="' + oi + '" type="button"' + (r.answered ? ' disabled' : '') + '>' +
+          '<span class="hist-opt-type">' + String.fromCharCode(65 + oi) + '</span><span>' + esc(opt.text) + '</span></button>';
+      }).join('');
+
+      var feedback = '';
+      if (r.answered) {
+        var ok = !!(item.options[r.picked] && item.options[r.picked].ok);
+        feedback = questionFeedback(item, r.picked, ok) +
+          '<div class="hist-actions"><button class="hist-btn primary" data-act="round-next" type="button">' +
+          (r.index < r.total - 1 ? 'Siguiente pregunta →' : 'Ver resultado del juego →') + '</button></div>';
+      }
+
+      app.innerHTML = '<div class="hist-panel">' +
+        '<div class="hist-panel-head">' +
+          '<div><h2>🎯 Ronda final</h2><p>' + esc(theme.title) + ': ' + r.total + ' preguntas al azar para cerrar el juego. No se repiten hasta que veas todas.</p></div>' +
+          '<div class="hist-hud">' +
+            '<span class="hist-hud-pill">Pregunta <b>' + (r.index + 1) + '</b>/' + r.total + '</span>' +
+            '<span class="hist-hud-pill">⭐ <b>' + r.score + '</b> pts</span>' +
+            '<span class="hist-hud-pill"><span class="hist-hearts">' + heartsHTML(r.lives) + '</span></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hist-q-card">' +
+          '<span class="hist-turn-badge">Ronda final · Pregunta ' + (r.index + 1) + ' de ' + r.total + '</span>' +
+          '<h3 class="hist-q-text">' + esc(item.q) + '</h3>' +
+          '<div class="hist-options">' + options + '</div>' +
+          feedback +
+        '</div>' +
+      '</div>';
+    }
+
+    function answerRound(oi) {
+      var r = state.finalRound;
+      if (!r || r.answered) return;
+      var item = r.items[r.index];
+      var opt = item && item.options[oi];
+      if (!opt) return;
+      r.picked = oi;
+      r.answered = true;
+      r.done = r.index + 1;
+      if (opt.ok) {
+        r.score += RULES.pointsPerHit;
+        r.correct++;
+      } else {
+        r.errors++;
+        if (r.lives > 0) r.lives--;
+      }
+      renderFinalRound();
+    }
+
+    function nextRound() {
+      var r = state.finalRound;
+      if (!r || !r.answered) return;
+      if (r.index < r.total - 1) {
+        r.index++;
+        r.answered = false;
+        r.picked = null;
+        renderFinalRound();
+        return;
+      }
+      var payload = r.payload;
+      payload.score += r.score;
+      payload.finalRound = { correct: r.correct, total: r.total, score: r.score };
+      state.finalRound = null;
+      finishResult(payload);
+    }
+
+    function finishResult(payload) {
+      completeActivity(payload.activity, {
+        stars: payload.stars,
+        score: payload.score,
+        errors: payload.errors,
+        indicators: payload.indicators
+      }, { noAttempt: !!payload.finalRoundSaved });
+      state.result = {
+        activity: payload.activity,
+        success: true,
+        stars: payload.stars,
+        score: payload.score,
+        errors: payload.errors,
+        indicators: payload.indicators || null,
+        closing: payload.closing || null,
+        note: payload.note || null,
+        finalRound: payload.finalRound || null
+      };
+      renderChrome();
+      renderActivity();
+      if (payload.stars === 3) confetti();
+    }
+
+
 
     function renderPending(act, pending) {
       app.innerHTML = '<div class="hist-panel">' +
@@ -1000,6 +1302,10 @@
     /* ---------------- activity router ---------------- */
 
     function renderActivity() {
+      if (state.finalRound) {
+        app.innerHTML = '';
+        return renderFinalRound();
+      }
       if (state.result) {
         app.innerHTML = resultPanel(state.result);
         return;
@@ -1009,6 +1315,7 @@
       if (state.activity === 'j2') return renderJ2();
       if (state.activity === 'j3') return renderJ3();
       if (state.activity === 'j4') return renderJ4();
+      if (state.activity === 'preguntas') return renderPreguntas();
       if (state.activity === 'logro') return renderLogro();
       renderLearn();
     }
@@ -1039,6 +1346,7 @@
       if (act === 'retry') {
         ev.preventDefault();
         state.result = null;
+        state.finalRound = null;
         state.game = null;
         state.activity = el.getAttribute('data-target') || state.activity;
         renderChrome();
@@ -1296,6 +1604,30 @@
         nextJ4();
         return;
       }
+
+      /* ---- Preguntas ---- */
+      if (act === 'q-opt') {
+        ev.preventDefault();
+        answerQuestionGame(Number(el.getAttribute('data-i')));
+        return;
+      }
+      if (act === 'q-next') {
+        ev.preventDefault();
+        nextQuestionGame();
+        return;
+      }
+
+      /* ---- Ronda final ---- */
+      if (act === 'round-opt') {
+        ev.preventDefault();
+        answerRound(Number(el.getAttribute('data-i')));
+        return;
+      }
+      if (act === 'round-next') {
+        ev.preventDefault();
+        nextRound();
+        return;
+      }
     });
 
     document.addEventListener('keydown', function (ev) {
@@ -1323,31 +1655,19 @@
     function finishJ1(g) {
       var stars = g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1;
       var score = g.score + (g.errors === 0 ? RULES.perfectBonus : 0);
-      completeActivity('j1', { stars: stars, score: score, errors: g.errors });
-      state.result = { activity: 'j1', success: true, stars: stars, score: score, errors: g.errors };
-      renderChrome();
-      renderActivity();
-      if (stars === 3) confetti();
+      startFinalRound({ activity: 'j1', stars: stars, score: score, errors: g.errors });
     }
 
     function finishJ2(g) {
       var stars = g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1;
       var score = g.score + (g.errors === 0 ? RULES.perfectBonus : 0);
-      completeActivity('j2', { stars: stars, score: score, errors: g.errors });
-      state.result = { activity: 'j2', success: true, stars: stars, score: score, errors: g.errors };
-      renderChrome();
-      renderActivity();
-      if (stars === 3) confetti();
+      startFinalRound({ activity: 'j2', stars: stars, score: score, errors: g.errors });
     }
 
     function finishJ3(g) {
       var stars = g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1;
       var score = g.score + (g.errors === 0 ? RULES.perfectBonus : 0);
-      completeActivity('j3', { stars: stars, score: score, errors: g.errors });
-      state.result = { activity: 'j3', success: true, stars: stars, score: score, errors: g.errors };
-      renderChrome();
-      renderActivity();
-      if (stars === 3) confetti();
+      startFinalRound({ activity: 'j3', stars: stars, score: score, errors: g.errors });
     }
 
     function finishFail(activity, g) {

@@ -525,10 +525,9 @@ html[data-theme="dark"] .hist-chip { background: rgba(255, 238, 214, .07); }
 /* activity tabs */
 .hist-activities {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
   padding: 8px 2px 16px;
-  scrollbar-width: thin;
 }
 
 .hist-act-tab {
@@ -1098,6 +1097,41 @@ html[data-theme="dark"] .hist-option .hist-opt-type { background: rgba(255, 238,
 }
 .hist-porque b { color: var(--hist-teal); }
 
+/* Preguntas y ronda final */
+.hist-q-card {
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--hist-line);
+  background: linear-gradient(150deg, rgba(180, 83, 9, .06), rgba(15, 118, 110, .04));
+}
+.hist-q-text {
+  font-size: clamp(1.05rem, 2vw, 1.32rem);
+  font-weight: 850;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+  margin: 4px 0 16px;
+}
+.hist-option.q-ok {
+  border-color: rgba(21, 128, 61, .55);
+  background: rgba(21, 128, 61, .1);
+}
+.hist-option.q-ok .hist-opt-type { background: var(--hist-green); color: #fff; }
+.hist-option.q-bad {
+  border-color: rgba(185, 28, 28, .5);
+  background: rgba(185, 28, 28, .09);
+}
+.hist-option.q-bad .hist-opt-type { background: var(--hist-red); color: #fff; }
+.hist-q-feedback.ok {
+  border-left-color: var(--hist-green);
+  background: rgba(21, 128, 61, .09);
+}
+.hist-q-feedback.bad {
+  border-left-color: var(--hist-red);
+  background: rgba(185, 28, 28, .08);
+}
+.hist-q-feedback.ok b { color: var(--hist-green); }
+.hist-q-feedback.bad b { color: var(--hist-red); }
+
 .hist-turn-progress {
   display: flex;
   gap: 6px;
@@ -1265,6 +1299,10 @@ html[data-theme="dark"] .hist-option .hist-opt-type { background: rgba(255, 238,
   .hist-map-pin { width: 34px; height: 34px; font-size: .7rem; }
   .hist-map-pin.filled { width: auto; padding: 6px 8px; font-size: .66rem; }
   .hist-modal { padding: 16px; border-radius: 20px; }
+  .hist-activities { gap: 6px; }
+  .hist-act-tab { padding: 8px 10px; font-size: .72rem; gap: 6px; border-radius: 12px; }
+  .hist-q-card { padding: 15px; border-radius: 18px; }
+  .hist-q-text { font-size: 1.02rem; }
 }
 
 /* Reduced motion */

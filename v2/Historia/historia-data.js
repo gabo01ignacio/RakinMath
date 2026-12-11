@@ -1899,7 +1899,7 @@
      ============================================================ */
 
   var gradeNotes = {
-    '4to': 'Faltan los temas de Mayas, Aztecas, Incas y el Reto mixto: están en «Seleccion por tema Historia.md», que no existe en el repositorio. No se inventó su contenido.'
+    '4to': 'Faltan los temas de Mayas, Aztecas, Incas y el Reto mixto: están en «Seleccion por tema Historia.md», que no existe en el repositorio. No se inventó su contenido. El banco de preguntas de Mayas (4-1), Aztecas (4-2) e Incas (4-3) ya está cargado y se activará cuando se incorporen esos temas.'
   };
 
   var refsByTheme = {};

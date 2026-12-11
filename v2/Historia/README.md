@@ -6,17 +6,18 @@ Módulo independiente construido dentro de RakinMath (`v2/`) para reutilizar el 
 
 - `v2/Historia/index.html` — hub por curso (3° a 8°), progreso, estrellas y referencias pendientes.
 - `v2/Historia/tema.html?tema=3-1` — página de un tema.
-- `v2/Historia/tema.html?tema=3-1&j=j1` — acceso directo a una actividad (`aprende`, `j1`, `j2`, `j3`, `j4`, `logro`).
+- `v2/Historia/tema.html?tema=3-1&j=j1` — acceso directo a una actividad (`aprende`, `j1`, `j2`, `j3`, `j4`, `preguntas`, `logro`).
 
 ## Archivos
 
 | Archivo | Contenido |
 |---|---|
 | `historia-data.js` | 35 temas, fichas, actividades y metadatos de referencia. |
-| `historia-engine.js` | Motor de progreso, vidas, estrellas, juegos y renderizado. |
+| `historia-questions.js` | Banco de 380 preguntas (38 temas) con respuesta, distractores y explicación. |
+| `historia-engine.js` | Motor de progreso, vidas, estrellas, juegos, preguntas y renderizado. |
 | `historia.css` | Sistema visual del módulo sobre `../Juegos/apple-design.css`. |
 | `index.html` | Hub por curso con progreso y avisos. |
-| `tema.html` | Página SPA del tema (Aprende + J1–J4 + Logro). |
+| `tema.html` | Página SPA del tema (Aprende + J1–J4 + Preguntas + Logro). |
 
 ## Estructura de un tema
 
@@ -94,6 +95,18 @@ La actividad se muestra como *Contenido pendiente*, no se inventan turnos, tarje
 - El «Porque» se muestra después de cualquier elección.
 - Puede incluir un `closing` de cierre histórico y un `comprehensionNote` cuando corresponde.
 
+### Preguntas y ronda final
+El banco se genera desde los archivos **`Preguntas 3 basico.md` a `Preguntas 8 basico.md`**:
+
+- **10 preguntas por tema**, cada una con respuesta correcta, dos distractores y explicación.
+- Las **3 opciones se desordenan** en pantalla en cada intento.
+- **Modo Preguntas:** pestaña extra en cada tema con las 10 preguntas.
+- **Ronda final:** al terminar J1, J2, J3 o J4 se muestran **3 preguntas al azar** del mismo tema antes de la pantalla de resultado.
+- **Sin repetición:** se guarda el historial `qSeen` por usuario y tema; una pregunta no vuelve a aparecer hasta que se hayan mostrado las 10. Al agotarse, el ciclo se reinicia.
+- La explicación se muestra **al acertar y al fallar**.
+- Cada respuesta correcta suma **10 puntos**; la ronda final agrega esos puntos al puntaje del juego.
+- El Modo Preguntas es **opcional** (no bloquea el Logro ni cambia las estrellas del tema), pero sus puntos **sí se suman** al total del tema. Usa las mismas 5 vidas: 0 errores → 3⭐, 1–2 → 2⭐, 3+ → 1⭐.
+
 ### Logro
 - Se desbloquea al completar todas las actividades disponibles del tema (Aprende + juegos no pendientes).
 - Muestra el mensaje final, estrellas, puntos y acceso para repetir juegos.
@@ -129,7 +142,7 @@ Cuando llegue el archivo oficial de puntos/vidas/estrellas, basta con ajustar `r
 ### Archivos fuente ausentes
 
 - **`Juegos Historia 3 a 8 basico.md`** — define puntos, vidas y estrellas. Se usó la gamificación de respaldo descrita arriba.
-- **`Seleccion por tema Historia.md`** — contiene los temas de 4°: Mayas, Aztecas, Incas y Reto mixto. Por eso 4° solo muestra los temas 4-4 a 4-7 y el hub indica el faltante.
+- **`Seleccion por tema Historia.md`** — contiene los temas de 4°: Mayas, Aztecas, Incas y Reto mixto. Por eso 4° solo muestra los temas 4-4 a 4-7 y el hub indica el faltante. El banco de preguntas de **4-1 Mayas**, **4-2 Aztecas** y **4-3 Incas** ya está cargado en `historia-questions.js` y quedará disponible cuando se incorporen esos temas; no se inventó su Aprende, J1–J4 ni su Logro.
 
 ### Juegos o actividades externas referenciadas y no disponibles
 
@@ -190,15 +203,17 @@ La sesión se lee de `rakin_session`. Sin sesión, el módulo funciona en **modo
 
 ## Verificación realizada
 
-- `node --check` sobre `historia-data.js` y `historia-engine.js`.
+- `node --check` sobre `historia-data.js`, `historia-questions.js` y `historia-engine.js`.
 - Validador de datos: 35 temas, 3 fichas mínimas por tema, J1/J2/J3/J4 con estructura completa, 3 indicadores y 3 turnos en J4, opciones O/P/R, referencias pendientes consistentes.
-- Recorrido funcional en navegador: hub, Aprende, J1 parejas/mapa/miradas, J2, J3, J4, Logro, contenido pendiente, aviso 6-5 y guardado de progreso/estadísticas.
+- Validador de preguntas: 380 preguntas en 38 temas, 10 por tema, 5 campos por línea, 3 opciones distintas, numeración completa y sin preguntas duplicadas.
+- Recorrido funcional en navegador: hub, Aprende, J1 parejas/mapa/miradas, J2, J3, J4, Modo Preguntas, ronda final de 3 preguntas, Logro, contenido pendiente, aviso 6-5 y guardado de progreso/estadísticas.
+- Verificado que las preguntas y las opciones cambian entre partidas y que no se repiten hasta completar las 10 del tema.
 
 ## Limitaciones conocidas
 
 - Los mapas son **esquemas** (no cartografía real) y las zonas de los pines son aproximadas.
 - El J1 de 3-3 y 3-4 usa un esquema de continentes/zonas climáticas; el de 3-4 muestra las franjas térmicas y los trópicos.
 - Las actividades de mapa adaptadas desde J3 son sustituciones temporales, no los juegos originales.
-- Falta el contenido de 4° (Mayas, Aztecas, Incas, Reto mixto) y los juegos externos listados.
+- Falta el contenido de 4° (Mayas, Aztecas, Incas, Reto mixto) y los juegos externos listados. Sus bancos de preguntas ya están cargados, pero no se muestran hasta que exista el tema completo.
 - El archivo oficial de puntos/vidas/estrellas sigue pendiente.
 - **No se ha modificado ni publicado nada en GitHub.** Los cambios están solo en el árbol de trabajo local.
